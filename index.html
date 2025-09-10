@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>텍스트 흐르는 배너 제작 사이트</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@100;300;400;500;700;900&family=Noto+Serif+KR:wght@200;300;400;500;600;700;900&display=swap');
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+        .container {
+            max-width: 1100px;
+        }
+        #bannerCanvas {
+            border: 2px solid #e5e7eb;
+            border-radius: 0.5rem;
+            background-color: #fff;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            cursor: move;
+            object-fit: contain; /* 캔버스 비율 유지 */
+        }
+        .message-box {
+            position: fixed;
+            top: 1rem;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            z-index: 100;
+            display: none;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+            text-align: center;
+        }
+        .loader {
+            border-top-color: #3498db;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="p-4 flex flex-col items-center justify-center min-h-screen">
+
+    <div class="message-box" id="messageBox"></div>
+
+    <div class="container bg-white p-8 rounded-xl shadow-lg w-full">
+        <h1 class="text-3xl font-bold mb-2 text-center text-gray-800">텍스트 흐르는 배너 제작 사이트</h1>
+        <p class="text-gray-600 text-center mb-6">배경 이미지를 선택하고 텍스트를 입력하여 나만의 흐르는 GIF 배너를 만들어보세요!</p>
+
+        <!-- 캔버스 미리보기 -->
+        <div class="relative w-full max-w-3xl mx-auto mb-6 flex justify-center items-center">
+            <canvas id="bannerCanvas" width="1080" height="500" class="w-full h-auto max-w-full max-h-screen"></canvas>
+            <div id="loading" class="absolute inset-0 flex flex-col items-center justify-center bg-gray-200 bg-opacity-75 z-10 hidden">
+                <div class="loader ease-linear rounded-full border-4 border-t-4 border-gray-400 h-12 w-12 mb-4"></div>
+                <div class="text-gray-800 text-lg font-semibold">GIF 생성 중...</div>
+            </div>
+        </div>
+
+        <!-- 사용자 입력 섹션 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div>
+                <label for="bgImageInput" class="block text-sm font-semibold text-gray-700 mb-2">배경 이미지 업로드</label>
+                <input type="file" id="bgImageInput" accept="image/*" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors">
+            </div>
+            <div>
+                <label for="textInput" class="block text-sm font-semibold text-gray-700 mb-2">배너 텍스트 입력</label>
+                <textarea id="textInput" rows="2" placeholder="여기에 텍스트를 입력하세요" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"></textarea>
+            </div>
+        </div>
+
+        <!-- 옵션 및 버튼 -->
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-6 mb-6">
+            <!-- 캔버스 크기 입력 필드 -->
+            <div class="col-span-1 md:col-span-2">
+                <label class="block text-sm font-semibold text-gray-700 mb-2">캔버스 크기 (px)</label>
+                <div class="flex items-center space-x-2">
+                    <input type="number" id="canvasWidthInput" value="1080" min="100" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors" placeholder="가로">
+                    <span class="text-gray-500">x</span>
+                    <input type="number" id="canvasHeightInput" value="500" min="100" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors" placeholder="세로">
+                    <button id="applyCanvasSizeBtn" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300 transition-colors">적용</button>
+                </div>
+            </div>
+            <div>
+                <label for="fontSelect" class="block text-sm font-semibold text-gray-700 mb-2">폰트</label>
+                <select id="fontSelect" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors">
+                    <option value="Noto Sans KR">Noto Sans KR (고딕)</option>
+                    <option value="Noto Serif KR">Noto Serif KR (명조)</option>
+                </select>
+            </div>
+            <div>
+                <label for="fontWeightInput" class="block text-sm font-semibold text-gray-700 mb-2">획 (굵기)</label>
+                <div class="flex items-center space-x-2">
+                    <input type="range" id="fontWeightInput" min="100" max="900" value="400" step="100" class="w-full h-2 rounded-lg appearance-none bg-gray-300 cursor-pointer">
+                    <span id="fontWeightValue" class="text-sm text-gray-600">400</span>
+                </div>
+            </div>
+            <div>
+                <label for="textColorInput" class="block text-sm font-semibold text-gray-700 mb-2">텍스트 색상</label>
+                <input type="color" id="textColorInput" value="#FFFFFF" class="w-full h-10 border border-gray-300 rounded-lg cursor-pointer">
+            </div>
+            <div>
+                <label for="strokeColorInput" class="block text-sm font-semibold text-gray-700 mb-2">획 색상</label>
+                <input type="color" id="strokeColorInput" value="#000000" class="w-full h-10 border border-gray-300 rounded-lg cursor-pointer">
+            </div>
+            <div>
+                <label for="textSizeInput" class="block text-sm font-semibold text-gray-700 mb-2">텍스트 크기</label>
+                <div class="flex items-center space-x-2">
+                    <input type="range" id="textSizeInput" min="20" max="150" value="80" class="w-full h-2 rounded-lg appearance-none bg-gray-300 cursor-pointer">
+                    <span id="textSizeValue" class="text-sm text-gray-600">80px</span>
+                </div>
+            </div>
+            <div>
+                <label for="textSpeedInput" class="block text-sm font-semibold text-gray-700 mb-2">흐르는 속도</label>
+                <div class="flex items-center space-x-2">
+                    <input type="range" id="textSpeedInput" min="1" max="10" value="3" class="w-full h-2 rounded-lg appearance-none bg-gray-300 cursor-pointer">
+                    <span id="textSpeedValue" class="text-sm text-gray-600">3</span>
+                </div>
+            </div>
+            <div class="col-span-1 md:col-span-2">
+                <label class="block text-sm font-semibold text-gray-700 mb-2">텍스트 정렬</label>
+                <div class="flex space-x-2">
+                    <button id="alignLeftBtn" class="flex-1 px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300 transition-colors">
+                        왼쪽
+                    </button>
+                    <button id="alignCenterBtn" class="flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg transition-colors">
+                        가운데
+                    </button>
+                    <button id="alignRightBtn" class="flex-1 px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300 transition-colors">
+                        오른쪽
+                    </button>
+                </div>
+            </div>
+            <div class="col-span-1 md:col-span-3">
+                <label class="block text-sm font-semibold text-gray-700 mb-2">텍스트 스타일</label>
+                <div class="flex space-x-2">
+                    <button id="italicBtn" class="flex-1 px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300 transition-colors">
+                        기울이기
+                    </button>
+                    <button id="underlineBtn" class="flex-1 px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300 transition-colors">
+                        밑줄
+                    </button>
+                    <button id="strikethroughBtn" class="flex-1 px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300 transition-colors">
+                        가운데줄
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <button id="createBtn" class="w-full px-4 py-3 bg-blue-500 text-white font-bold rounded-lg shadow-md hover:bg-blue-600 transition-colors transform hover:scale-105 active:scale-95">
+            GIF 생성 및 다운로드
+        </button>
+    </div>
+    <!-- GIF 인코딩 라이브러리 스크립트 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.min.js"></script>
+    <script>
+        // DOM 요소 가져오기
+        const bgImageInput = document.getElementById('bgImageInput');
+        const textInput = document.getElementById('textInput');
+        const fontSelect = document.getElementById('fontSelect');
+        const fontWeightInput = document.getElementById('fontWeightInput');
+        const fontWeightValue = document.getElementById('fontWeightValue');
+        const textColorInput = document.getElementById('textColorInput');
+        const strokeColorInput = document.getElementById('strokeColorInput');
+        const textSizeInput = document.getElementById('textSizeInput');
+        const textSizeValue = document.getElementById('textSizeValue');
+        const textSpeedInput = document.getElementById('textSpeedInput');
+        const textSpeedValue = document.getElementById('textSpeedValue');
+        const canvasWidthInput = document.getElementById('canvasWidthInput');
+        const canvasHeightInput = document.getElementById('canvasHeightInput');
+        const applyCanvasSizeBtn = document.getElementById('applyCanvasSizeBtn');
+        const alignLeftBtn = document.getElementById('alignLeftBtn');
+        const alignCenterBtn = document.getElementById('alignCenterBtn');
+        const alignRightBtn = document.getElementById('alignRightBtn');
+        const italicBtn = document.getElementById('italicBtn');
+        const underlineBtn = document.getElementById('underlineBtn');
+        const strikethroughBtn = document.getElementById('strikethroughBtn');
+        const createBtn = document.getElementById('createBtn');
+        const loading = document.getElementById('loading');
+        const messageBox = document.getElementById('messageBox');
+        const canvas = document.getElementById('bannerCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // 상태 변수
+        let CANVAS_WIDTH = parseInt(canvas.width);
+        let CANVAS_HEIGHT = parseInt(canvas.height);
+        let backgroundImage = null;
+        let animationFrameId = null;
+        let textX = CANVAS_WIDTH;
+        let bgOffsetX = 0;
+        let bgOffsetY = 0;
+        let isDraggingBg = false;
+        let lastX = 0;
+        let lastY = 0;
+        let textAlign = 'center';
+        let isItalic = false;
+        let isUnderline = false;
+        let isStrikethrough = false;
+
+        // 메시지 박스 표시 함수
+        const showMessage = (message, isError = false) => {
+            messageBox.textContent = message;
+            messageBox.style.backgroundColor = isError ? '#fef2f2' : '#d1fae5';
+            messageBox.style.color = isError ? '#b91c1c' : '#065f46';
+            messageBox.style.display = 'block';
+            messageBox.style.opacity = '1';
+            setTimeout(() => {
+                messageBox.style.opacity = '0';
+                setTimeout(() => messageBox.style.display = 'none', 300);
+            }, 3000);
+        };
+        
+        // 텍스트 그리기 함수
+        const drawText = (ctx, text, x, y, options) => {
+            const lines = text.split('\n');
+            const lineHeight = options.textSize * 1.2; // 줄 간격
+            const totalTextHeight = lines.length * lineHeight;
+            let startY = y - totalTextHeight / 2 + lineHeight / 2;
+
+            const fontStyle = options.isItalic ? 'italic ' : '';
+            ctx.font = `${fontStyle}${options.fontWeight} ${options.textSize}px '${options.fontName}', sans-serif`;
+            ctx.textAlign = options.textAlign;
+            ctx.textBaseline = 'middle';
+            
+            lines.forEach((line, index) => {
+                const currentY = startY + index * lineHeight;
+                const textMetrics = ctx.measureText(line);
+                let textWidth = textMetrics.width;
+                let textXOffset = x;
+                
+                if (options.textAlign === 'center') {
+                    textXOffset = x - textWidth / 2;
+                } else if (options.textAlign === 'right') {
+                    textXOffset = x - textWidth;
+                }
+                
+                // 텍스트 획 그리기
+                ctx.strokeStyle = options.strokeColor;
+                ctx.lineWidth = 3; 
+                ctx.strokeText(line, x, currentY);
+                
+                // 텍스트 채우기
+                ctx.fillStyle = options.textColor;
+                ctx.fillText(line, x, currentY);
+                
+                // 밑줄 그리기
+                if (options.isUnderline) {
+                    const underlineY = currentY + options.textSize * 0.5;
+                    ctx.beginPath();
+                    ctx.moveTo(textXOffset, underlineY);
+                    ctx.lineTo(textXOffset + textWidth, underlineY);
+                    ctx.strokeStyle = options.textColor;
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+
+                // 가운데줄 그리기
+                if (options.isStrikethrough) {
+                    const strikethroughY = currentY;
+                    ctx.beginPath();
+                    ctx.moveTo(textXOffset, strikethroughY);
+                    ctx.lineTo(textXOffset + textWidth, strikethroughY);
+                    ctx.strokeStyle = options.textColor;
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+            });
+        };
+
+        // 캔버스 그리기 함수 (미리보기)
+        const drawPreview = () => {
+            ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            
+            // 배경 이미지 그리기
+            if (backgroundImage) {
+                const imgAspect = backgroundImage.width / backgroundImage.height;
+                const canvasAspect = CANVAS_WIDTH / CANVAS_HEIGHT;
+                let drawWidth, drawHeight, initialOffsetX, initialOffsetY;
+                
+                if (imgAspect > canvasAspect) {
+                    drawHeight = CANVAS_HEIGHT;
+                    drawWidth = CANVAS_HEIGHT * imgAspect;
+                    initialOffsetX = -(drawWidth - CANVAS_WIDTH) / 2;
+                    initialOffsetY = 0;
+                } else {
+                    drawWidth = CANVAS_WIDTH;
+                    drawHeight = CANVAS_WIDTH / imgAspect;
+                    initialOffsetX = 0;
+                    initialOffsetY = -(drawHeight - CANVAS_HEIGHT) / 2;
+                }
+                ctx.drawImage(backgroundImage, initialOffsetX + bgOffsetX, initialOffsetY + bgOffsetY, drawWidth, drawHeight);
+            }
+            
+            // 텍스트 그리기
+            const userText = textInput.value || '텍스트를 입력해주세요';
+            const options = {
+                textColor: textColorInput.value,
+                strokeColor: strokeColorInput.value,
+                textSize: parseInt(textSizeInput.value),
+                fontName: fontSelect.value,
+                fontWeight: fontWeightInput.value,
+                textAlign: textAlign,
+                isItalic: isItalic,
+                isUnderline: isUnderline,
+                isStrikethrough: isStrikethrough,
+            };
+
+            drawText(ctx, userText, textX, CANVAS_HEIGHT / 2, options);
+            
+            // 모든 줄의 최대 너리를 계산하여 이동 로직 적용
+            const tempCtx = document.createElement('canvas').getContext('2d');
+            const fontStyle = isItalic ? 'italic ' : '';
+            tempCtx.font = `${fontStyle}${options.fontWeight} ${options.textSize}px '${options.fontName}', sans-serif`;
+            const textLines = userText.split('\n');
+            const maxTextWidth = textLines.reduce((max, line) => {
+                return Math.max(max, tempCtx.measureText(line).width);
+            }, 0);
+            
+            if (textX < -maxTextWidth) {
+                textX = CANVAS_WIDTH;
+            }
+        };
+
+        // 애니메이션 루프
+        const animate = () => {
+            const textSpeed = parseInt(textSpeedInput.value, 10);
+            textX -= textSpeed;
+            drawPreview();
+            animationFrameId = requestAnimationFrame(animate);
+        };
+
+        // GIF 생성 및 다운로드
+        createBtn.addEventListener('click', () => {
+            const userText = textInput.value;
+            if (!userText || !backgroundImage) {
+                showMessage('배경 이미지와 텍스트를 모두 입력해주세요!', true);
+                return;
+            }
+
+            cancelAnimationFrame(animationFrameId);
+            
+            createBtn.disabled = true;
+            loading.style.display = 'flex';
+
+            const gif = new GIF({
+                workers: 2,
+                quality: 10,
+                width: CANVAS_WIDTH,
+                height: CANVAS_HEIGHT,
+                workerScript: 'https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.worker.min.js'
+            });
+
+            const frameCount = 60; 
+            const frameDelay = 1000 / 15;
+            const textSpeed = parseInt(textSpeedInput.value, 10);
+            const options = {
+                textColor: textColorInput.value,
+                strokeColor: strokeColorInput.value,
+                textSize: parseInt(textSizeInput.value),
+                fontName: fontSelect.value,
+                fontWeight: fontWeightInput.value,
+                textAlign: textAlign,
+                isItalic: isItalic,
+                isUnderline: isUnderline,
+                isStrikethrough: isStrikethrough,
+            };
+
+            // 텍스트의 최대 너비를 미리 계산
+            const tempCtx = document.createElement('canvas').getContext('2d');
+            const fontStyle = isItalic ? 'italic ' : '';
+            tempCtx.font = `${fontStyle}${options.fontWeight} ${options.textSize}px '${options.fontName}', sans-serif`;
+            const textLines = userText.split('\n');
+            const maxTextWidth = textLines.reduce((max, line) => {
+                return Math.max(max, tempCtx.measureText(line).width);
+            }, 0);
+            
+            // GIF 생성 루프를 위한 텍스트 위치 변수
+            let tempTextX = CANVAS_WIDTH;
+
+            for (let i = 0; i < frameCount; i++) {
+                ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+                
+                const imgAspect = backgroundImage.width / backgroundImage.height;
+                const canvasAspect = CANVAS_WIDTH / CANVAS_HEIGHT;
+                let drawWidth, drawHeight, initialOffsetX, initialOffsetY;
+                
+                if (imgAspect > canvasAspect) {
+                    drawHeight = CANVAS_HEIGHT;
+                    drawWidth = CANVAS_HEIGHT * imgAspect;
+                    initialOffsetX = -(drawWidth - CANVAS_WIDTH) / 2;
+                    initialOffsetY = 0;
+                } else {
+                    drawWidth = CANVAS_WIDTH;
+                    drawHeight = CANVAS_WIDTH / imgAspect;
+                    initialOffsetX = 0;
+                    initialOffsetY = -(drawHeight - CANVAS_HEIGHT) / 2;
+                }
+                ctx.drawImage(backgroundImage, initialOffsetX + bgOffsetX, initialOffsetY + bgOffsetY, drawWidth, drawHeight);
+
+                // 텍스트 위치를 업데이트
+                tempTextX -= textSpeed;
+                if (tempTextX < -maxTextWidth) {
+                    tempTextX = CANVAS_WIDTH;
+                }
+                
+                drawText(ctx, userText, tempTextX, CANVAS_HEIGHT / 2, options);
+                
+                gif.addFrame(canvas, { delay: frameDelay, copy: true });
+            }
+            
+            gif.on('finished', (blob) => {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'animated-banner.gif';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                
+                loading.style.display = 'none';
+                createBtn.disabled = false;
+                showMessage('GIF가 성공적으로 다운로드되었습니다.', false);
+                
+                textX = CANVAS_WIDTH;
+                animate();
+            });
+            
+            gif.render();
+        });
+
+        // 캔버스 크기 적용 이벤트 리스너
+        applyCanvasSizeBtn.addEventListener('click', () => {
+            const newWidth = parseInt(canvasWidthInput.value, 10);
+            const newHeight = parseInt(canvasHeightInput.value, 10);
+
+            if (isNaN(newWidth) || newWidth < 100 || isNaN(newHeight) || newHeight < 100) {
+                showMessage('캔버스 크기는 100px 이상인 유효한 숫자로 입력해주세요.', true);
+                return;
+            }
+
+            canvas.width = newWidth;
+            canvas.height = newHeight;
+            CANVAS_WIDTH = newWidth;
+            CANVAS_HEIGHT = newHeight;
+            textX = CANVAS_WIDTH;
+            bgOffsetX = 0;
+            bgOffsetY = 0;
+
+            drawPreview();
+            showMessage(`캔버스 크기가 ${newWidth} x ${newHeight}로 변경되었습니다.`);
+        });
+        
+        // 배경 이미지 드래그 이벤트 리스너
+        canvas.addEventListener('mousedown', (e) => {
+            if (!backgroundImage) return;
+            isDraggingBg = true;
+            lastX = e.clientX;
+            lastY = e.clientY;
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (!isDraggingBg) return;
+            const dx = e.clientX - lastX;
+            const dy = e.clientY - lastY;
+            bgOffsetX += dx;
+            bgOffsetY += dy;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            drawPreview();
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            isDraggingBg = false;
+        });
+        
+        canvas.addEventListener('mouseleave', () => {
+            isDraggingBg = false;
+        });
+        
+        // 텍스트 정렬 버튼 핸들러
+        const updateAlignmentButtons = (currentAlignment) => {
+            alignLeftBtn.classList.remove('bg-blue-500', 'text-white');
+            alignLeftBtn.classList.add('bg-gray-200', 'text-gray-800');
+            alignCenterBtn.classList.remove('bg-blue-500', 'text-white');
+            alignCenterBtn.classList.add('bg-gray-200', 'text-gray-800');
+            alignRightBtn.classList.remove('bg-blue-500', 'text-white');
+            alignRightBtn.classList.add('bg-gray-200', 'text-gray-800');
+
+            if (currentAlignment === 'left') {
+                alignLeftBtn.classList.add('bg-blue-500', 'text-white');
+                alignLeftBtn.classList.remove('bg-gray-200', 'text-gray-800');
+            } else if (currentAlignment === 'center') {
+                alignCenterBtn.classList.add('bg-blue-500', 'text-white');
+                alignCenterBtn.classList.remove('bg-gray-200', 'text-gray-800');
+            } else if (currentAlignment === 'right') {
+                alignRightBtn.classList.add('bg-blue-500', 'text-white');
+                alignRightBtn.classList.remove('bg-gray-200', 'text-gray-800');
+            }
+        };
+        
+        // 텍스트 스타일 버튼 핸들러
+        const updateStyleButtons = (btn, state) => {
+            if (state) {
+                btn.classList.remove('bg-gray-200', 'text-gray-800');
+                btn.classList.add('bg-blue-500', 'text-white');
+            } else {
+                btn.classList.remove('bg-blue-500', 'text-white');
+                btn.classList.add('bg-gray-200', 'text-gray-800');
+            }
+        };
+
+        // 이벤트 리스너
+        alignLeftBtn.addEventListener('click', () => {
+            textAlign = 'left';
+            updateAlignmentButtons(textAlign);
+            drawPreview();
+        });
+
+        alignCenterBtn.addEventListener('click', () => {
+            textAlign = 'center';
+            updateAlignmentButtons(textAlign);
+            drawPreview();
+        });
+
+        alignRightBtn.addEventListener('click', () => {
+            textAlign = 'right';
+            updateAlignmentButtons(textAlign);
+            drawPreview();
+        });
+
+        italicBtn.addEventListener('click', () => {
+            isItalic = !isItalic;
+            updateStyleButtons(italicBtn, isItalic);
+            drawPreview();
+        });
+
+        underlineBtn.addEventListener('click', () => {
+            isUnderline = !isUnderline;
+            updateStyleButtons(underlineBtn, isUnderline);
+            drawPreview();
+        });
+
+        strikethroughBtn.addEventListener('click', () => {
+            isStrikethrough = !isStrikethrough;
+            updateStyleButtons(strikethroughBtn, isStrikethrough);
+            drawPreview();
+        });
+        
+        bgImageInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                backgroundImage = new Image();
+                backgroundImage.onload = () => {
+                    bgOffsetX = 0;
+                    bgOffsetY = 0;
+                    drawPreview();
+                };
+                backgroundImage.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        textInput.addEventListener('input', drawPreview);
+        textColorInput.addEventListener('input', drawPreview);
+        strokeColorInput.addEventListener('input', drawPreview);
+        fontSelect.addEventListener('change', drawPreview);
+        fontWeightInput.addEventListener('input', () => {
+            fontWeightValue.textContent = fontWeightInput.value;
+            drawPreview();
+        });
+        textSizeInput.addEventListener('input', () => {
+            textSizeValue.textContent = `${textSizeInput.value}px`;
+            drawPreview();
+        });
+        textSpeedInput.addEventListener('input', () => {
+            textSpeedValue.textContent = textSpeedInput.value;
+        });
+
+        // 윈도우 크기 변경 시 미리보기 업데이트
+        window.addEventListener('resize', drawPreview);
+        
+        // 초기 상태 설정 및 애니메이션 시작
+        updateAlignmentButtons(textAlign);
+        updateStyleButtons(italicBtn, isItalic);
+        updateStyleButtons(strikethroughBtn, isStrikethrough);
+        updateStyleButtons(underlineBtn, isUnderline);
+        animate();
+    </script>
+</body>
+</html>
